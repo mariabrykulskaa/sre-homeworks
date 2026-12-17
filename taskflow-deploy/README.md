@@ -8,8 +8,10 @@ API) в minikube. Новая версия выкатывается пятью с
 
 - [Отчёт.md](Отчёт.md) — что изменено в приложении, устройство стенда, каждая стратегия с
   результатами и выводами.
-- `screencast/N-<стратегия>.mp4` — видео каждой стратегии (терминал, команды и вывод настоящие);
-  `screencast/all-strategies.mp4` — все пять подряд.
+- `screencast/N-<стратегия>.mp4` — видео каждой стратегии: сверху терминал (команды и вывод настоящие),
+  снизу график «сколько подов какой версии отвечает» по журналу Envoy;
+  `screencast/all-strategies.mp4` — все пять подряд (собирается локально, в git не лежит);
+  `screencast/raw/` — записи терминала без графика.
 - `logs/N-<стратегия>.terminal.log` — текст всего, что было на экране;
   `logs/N-<стратегия>.envoy.log` — access-лог Envoy за демонстрацию (какая версия ответила на каждый
   запрос); `logs/N-<стратегия>.app.log` — логи всех подов приложения за демонстрацию.
@@ -37,6 +39,7 @@ scripts/
   deploy-platform.sh         namespace, PostgreSQL, Gateway
   demo-*.sh                  сценарии демонстраций (их записывает record.sh)
   record.sh                  запись видео и логов
+  add-chart.py               график версий под каждым видео (по журналу Envoy)
   traffic.sh, traffic.py     трафик через шлюз с разбором ответов по версиям
   make-archive.sh, destroy.sh
 ```
@@ -80,6 +83,8 @@ scripts/traffic.sh --duration 10              # распределение от�
 
 ```bash
 scripts/record.sh                  # все пять; или выборочно: scripts/record.sh canary shadow
+python3 -m venv .venv && .venv/bin/pip install matplotlib
+.venv/bin/python scripts/add-chart.py   # график под видео; выборочно: scripts/add-chart.py 3-canary
 scripts/make-archive.sh            # ../taskflow-deploy.zip
 ```
 
