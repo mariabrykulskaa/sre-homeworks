@@ -388,13 +388,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -454,13 +455,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -532,13 +534,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1119,13 +1122,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1185,13 +1189,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1263,13 +1268,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1329,13 +1335,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1395,13 +1402,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1461,13 +1469,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1527,13 +1536,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1593,13 +1603,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1659,13 +1670,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1725,13 +1737,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1791,13 +1804,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1869,13 +1883,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -1947,13 +1962,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"
@@ -2013,13 +2029,14 @@
             "mode": "palette-classic"
           },
           "noValue": "Нет данных",
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "axisCenteredZero": false,
             "thresholdsStyle": {
               "mode": "off"

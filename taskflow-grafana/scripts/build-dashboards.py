@@ -19,17 +19,25 @@ def target(expr, legend='', instant=False):
             'range': not instant, 'editorMode': 'code', 'datasource': DS}
 
 
-def panel(pid, title, pos, queries, unit='short', kind='timeseries', description='', thresholds=None, decimals=None):
+def panel(pid, title, pos, queries, unit='short', kind='timeseries', description='', thresholds=None, decimals=None,
+          overrides=None, mappings=None, axis_min=0):
     defaults = {'unit': unit, 'color': {'mode': 'palette-classic'}, 'noValue': 'Нет данных'}
     if decimals is not None:
         defaults['decimals'] = decimals
     if thresholds:
         defaults['thresholds'] = {'mode': 'absolute', 'steps': [
             {'color': color, 'value': value} for color, value in thresholds]}
+    if mappings:
+        defaults['mappings'] = mappings
     if kind == 'timeseries':
+        # Ось от нуля: иначе Grafana растягивает колебания 8→13 на всю высоту и они выглядят как скачки.
+        if axis_min is not None:
+            defaults['min'] = axis_min
+        # spanNulls 60000: пропуск в одну-две точки (минута) соединяется линией,
+        # а длинный провал — время, когда метрики не собирались, — остаётся разрывом.
         defaults['custom'] = {'drawStyle': 'line', 'lineInterpolation': 'linear',
                               'lineWidth': 2, 'fillOpacity': 10, 'showPoints': 'never',
-                              'spanNulls': False, 'axisCenteredZero': False,
+                              'spanNulls': 60000, 'axisCenteredZero': False,
                               'thresholdsStyle': {'mode': 'dashed' if thresholds else 'off'}}
         options = {'legend': {'displayMode': 'table', 'placement': 'bottom',
                                'calcs': ['lastNotNull'], 'showLegend': True},
@@ -44,8 +52,27 @@ def panel(pid, title, pos, queries, unit='short', kind='timeseries', description
     x, y, w, h = pos
     return {'id': pid, 'title': title, 'description': description, 'type': kind,
             'datasource': DS, 'gridPos': {'x': x, 'y': y, 'w': w, 'h': h},
-            'fieldConfig': {'defaults': defaults, 'overrides': []},
+            'fieldConfig': {'defaults': defaults, 'overrides': overrides or []},
             'options': options, 'targets': queries}
+
+
+# Оформление отдельных линий графика по букве запроса (A, B, C…).
+def paint(ref, color):
+    return {'matcher': {'id': 'byFrameRefID', 'options': ref},
+            'properties': [{'id': 'color', 'value': {'mode': 'fixed', 'fixedColor': color}}]}
+
+
+def dashed(ref, color='red'):
+    """Линия-ориентир (цель, лимит): пунктир без заливки, с подписью в легенде."""
+    return {'matcher': {'id': 'byFrameRefID', 'options': ref},
+            'properties': [{'id': 'color', 'value': {'mode': 'fixed', 'fixedColor': color}},
+                           {'id': 'custom.lineStyle', 'value': {'fill': 'dash', 'dash': [10, 10]}},
+                           {'id': 'custom.fillOpacity', 'value': 0}]}
+
+
+# 1 → «работает», 0 → «не работает»: карточка читается без знания, что значит 1.
+YES_NO = [{'type': 'value', 'options': {'1': {'text': 'работает', 'color': 'green', 'index': 0},
+                                        '0': {'text': 'не работает', 'color': 'red', 'index': 1}}}]
 
 
 def row(pid, title, y):
@@ -57,56 +84,170 @@ def quantile(q):
     return f'histogram_quantile({q}, sum by (le) (rate(http_request_duration_seconds_bucket{{{API}}}[$__rate_interval])))'
 
 
+def by_status(pattern):
+    """Запросов в секунду с кодом ответа по шаблону; 0, если таких не было, но трафик есть."""
+    return (f'(sum(rate(http_request_duration_seconds_count{{{API},status_code=~"{pattern}"}}[$__rate_interval]))'
+            f' or on() (0 * {TOTAL}))')
+
+
+# Имена сценариев пробера и причин сбоя — по-русски в легенде.
+PROBES = [('list_projects', 'открыть список проектов'),
+          ('task_lifecycle', 'путь задачи: создать → в работу → готово → удалить')]
+REASONS = [('timeout', 'нет ответа вовремя'), ('connection', 'не удалось подключиться'),
+           ('server_error', 'ошибка сервера (5xx)'), ('unexpected_status', 'не тот код ответа'),
+           ('invalid_body', 'неправильный ответ')]
+PROBER = 'job="taskflow-prober"'
+
+
+def probe_success(probe):
+    return (f'sum(rate(prober_probe_runs_total{{{PROBER},probe="{probe}",result="success"}}[5m]))'
+            f' / sum(rate(prober_probe_runs_total{{{PROBER},probe="{probe}"}}[5m]))')
+
+
 def application():
-    panels = [row(100, '01 · Состояние приложения / RED и Golden Signals', 0)]
+    panels = [row(100, '01 · Работает ли приложение — RED: сколько запросов, сколько ошибок, как быстро', 0)]
     stats = [
-        (1, 'Реплики · UP', 'sum(up{job="taskflow"})', 'short',
-         'Количество реплик, с которых vmagent успешно забирает метрики. Ожидается 2. Это доступность metrics endpoint, а доступность API проверяет пробер.', [('red', None), ('orange', 1), ('green', 2)], 0),
-        (2, 'API · RPS', TOTAL, 'reqps',
-         'RED: Rate. Только пользовательские маршруты API; health, readiness и статика исключены.', None, 2),
-        (3, 'API · 5xx', f'{ERRORS} / {TOTAL}', 'percentunit',
-         'RED: Errors. Ошибки сервера / все ответы API. Ноль при отсутствии ряда 5xx; при отсутствии трафика процент не определён.', [('green', None), ('orange', .01), ('red', .05)], 2),
-        (4, 'API · p95', quantile(.95), 's',
-         'RED: Duration. Перцентиль общей гистограммы реплик. Ориентир 250 мс соответствует SLI из ДЗ №5.', [('green', None), ('orange', .25), ('red', 1)], 3),
-        (5, 'PostgreSQL · UP', 'min(pg_up{job="postgres"})', 'short',
-         'Экспортер успешно подключился к PostgreSQL и выполнил запрос статистики: 1 = доступна, 0 = ошибка.', [('red', None), ('green', 1)], 0),
-        (6, 'Пробер · UP', 'min(up{job="taskflow-prober"})', 'short',
-         'Контроль самого измерителя: недоступный пробер не должен выглядеть как 100% успешных проверок.', [('red', None), ('green', 1)], 0),
+        (1, 'Живых реплик', 'sum(up{job="taskflow"})', 'short',
+         'Сколько реплик приложения vmagent смог опросить в последний раз. Должно быть 2. '
+         'Метрику up создаёт сам vmagent: 1 — забрал метрики, 0 — не смог.',
+         [('red', None), ('orange', 1), ('green', 2)], 0, None),
+        (2, 'Запросов в секунду', TOTAL, 'reqps',
+         'RED · Rate. Сколько запросов к API приходит в секунду, обе реплики вместе. '
+         'Проверки здоровья от Kubernetes (/api/health, /api/ready) и статика не считаются.',
+         None, 2, None),
+        (3, 'Ошибок сервера', f'{ERRORS} / {TOTAL}', 'percentunit',
+         'RED · Errors. Какая доля ответов — ошибка сервера (коды 500–599). '
+         'Жёлтая от 1 %, красная от 5 %. Ошибки клиента (4xx) сюда не входят.',
+         [('green', None), ('orange', .01), ('red', .05)], 2, None),
+        (4, 'Время ответа', quantile(.95), 's',
+         'RED · Duration. 95 запросов из 100 отвечают быстрее этого времени (95-й перцентиль, p95). '
+         'Жёлтая от 250 мс — это цель из ДЗ 5, красная от 1 с.',
+         [('green', None), ('orange', .25), ('red', 1)], 1, None),
+        (5, 'База данных', 'min(pg_up{job="postgres"})', 'short',
+         'Жива ли PostgreSQL — главная зависимость: все данные приложения лежат в ней. '
+         'Метрика pg_up от экспортера: 1 — подключился к базе и выполнил запрос.',
+         [('red', None), ('green', 1)], 0, YES_NO),
+        (6, 'Пробер', 'min(up{job="taskflow-prober"})', 'short',
+         'Удаётся ли забирать метрики пробера. Если пробер не работает, SLA ниже перестаёт '
+         'считаться — это проверка самого измерителя.',
+         [('red', None), ('green', 1)], 0, YES_NO),
     ]
-    for i, (pid, title, expr, unit, desc, thresholds, decimals) in enumerate(stats):
-        panels.append(panel(pid, title, (i * 4, 1, 4, 4), [target(expr, instant=True)], unit, 'stat', desc, thresholds, decimals))
+    for i, (pid, title, expr, unit, desc, thresholds, decimals, mappings) in enumerate(stats):
+        panels.append(panel(pid, title, (i * 4, 1, 4, 4), [target(expr, instant=True)], unit, 'stat', desc,
+                            thresholds, decimals, mappings=mappings))
     panels += [
-        panel(7, 'Rate · RPS по HTTP-статусам', (0, 5, 8, 8), [target(f'sum by (status_code) (rate(http_request_duration_seconds_count{{{API}}}[$__rate_interval]))', '{{status_code}}')], 'reqps', description='Объём трафика и распределение 2xx / 4xx / 5xx. 4xx видны отдельно и не считаются отказом сервера.'),
-        panel(8, 'Errors · доля 5xx и 4xx', (8, 5, 8, 8), [target(f'{ERRORS} / {TOTAL}', '5xx · сервер'), target(f'sum(rate(http_request_duration_seconds_count{{{API},status_code=~"4.."}}[$__rate_interval])) / {TOTAL}', '4xx · клиент')], 'percentunit', description='Golden Signal: ошибки. Показываем долю, чтобы рост трафика не выглядел ростом вероятности отказа.'),
-        panel(9, 'Duration · p50 / p95 / p99', (16, 5, 8, 8), [target(quantile(q), label) for q, label in [(.5, 'p50'), (.95, 'p95'), (.99, 'p99')]], 's', description='Golden Signal: задержка. rate() до sum() сохраняет корректность при перезапусках; перцентили считаются из общих bucket, а не усредняются по репликам.', thresholds=[('green', None), ('orange', .25)]),
-        row(101, '02 · Рантайм Python / ресурсы процесса', 13),
-        panel(10, 'CPU процесса · ядра', (0, 14, 8, 8), [target(f'rate(process_cpu_seconds_total{{{POD}}}[$__rate_interval])', '{{pod}}')], description='USE: utilization. Скорость роста CPU time — число занятых ядер. У контейнера нет CPU limit: это не процент от квоты и не измерение throttling.'),
-        panel(11, 'Память Python · RSS и лимит', (8, 14, 8, 8), [target(f'process_resident_memory_bytes{{{POD}}}', '{{pod}} · RSS'), target('vector(256 * 1024 * 1024)', 'лимит контейнера · 256 MiB')], 'bytes', description='Резидентная память процесса. Лимит 256 MiB взят из k8s/app/20-app.yaml. RSS не равен полной памяти cgroup; лимит задан в запросе, поскольку kube-state-metrics в стенде нет.'),
-        panel(12, 'Файловые дескрипторы · использование', (16, 14, 8, 8), [target(f'process_open_fds{{{POD}}} / process_max_fds{{{POD}}}', '{{pod}}')], 'percentunit', description='USE: доля занятого ресурса относительно process_max_fds. При приближении к лимиту процесс не сможет открывать соединения и файлы.'),
-        panel(13, 'GC Python · сборок в секунду', (0, 22, 8, 8), [target(f'sum by (generation) (rate(python_gc_collections_total{{{POD}}}[$__rate_interval]))', 'поколение {{generation}}')], 'ops', description='Готовый GCCollector prometheus_client: частота сборок по поколениям. Помогает объяснить изменения памяти и CPU; сама частота не считается ошибкой.'),
-        panel(14, 'GC Python · освобождённых объектов / с', (8, 22, 8, 8), [target(f'sum by (generation) (rate(python_gc_objects_collected_total{{{POD}}}[$__rate_interval]))', 'поколение {{generation}}')], 'ops', description='Сколько объектов освобождает GC. Сопоставляем с RSS: рост RSS без освобождения объектов требует проверки утечки.'),
-        panel(15, 'Процесс Python · время работы', (16, 22, 8, 8), [target(f'time() - process_start_time_seconds{{{POD}}}', '{{pod}}')], 's', description='Сброс времени работы помогает увидеть перезапуск процесса при разборе падения, OOM или выкатки.'),
-        row(102, '03 · SLA и внешний взгляд пробера', 30),
-        panel(16, 'SLA пробера · 30 дней', (0, 31, 6, 5), [target('1 - slo:error_ratio:30d{slo="probes"}', instant=True)], 'percentunit', 'stat', 'Отдельная панель доступности по проберу: 1 − сумма неуспешных запусков / сумма всех запусков за 30d. Используются recording rules ДЗ №5, а не среднее процентов. Сравнение с внешней целью 99%; внутренний SLO probes — 99,5%. История короче 30d: показан результат по накопленным данным.', [('red', None), ('green', .99)], 3),
-        panel(17, 'Цель SLA', (6, 31, 6, 5), [target('scalar(sla:objective:ratio{slo="service"})', instant=True)], 'percentunit', 'stat', '99% берётся из правил ДЗ №5, а не дублируется в запросе как константа. Официальный SLA сервиса считается по хорошим минутам; успешность пробера — дополнительный независимый индикатор.', None, 2),
-        panel(18, 'SLA сервиса · 30 дней', (12, 31, 6, 5), [target('1 - slo:error_ratio:30d{slo="service"}', instant=True)], 'percentunit', 'stat', 'Исходный TBSLA из ДЗ №5: 1 − плохие минуты / 43200. Минута плохая при нарушении хотя бы одного SLI. Этот показатель имеет другой знаменатель, чем успешность проб; оба показаны явно.', [('red', None), ('green', .99)], 3),
-        panel(19, 'Покрытие окна · дни', (18, 31, 6, 5), [target('count_over_time(slo:events_total:increase1m{slo="probes"}[30d]) / 1440', instant=True)], 'short', 'stat', 'Число записанных минут за окно / 1440. 30d — целевое окно; эта карточка показывает фактическое покрытие. Пропуски наблюдений не выдаются за полноценный месячный результат.', None, 2),
-        panel(20, 'Пробы · успешность за 5 минут', (0, 36, 8, 8), [target('sum by (probe) (rate(prober_probe_runs_total{job="taskflow-prober",result="success"}[5m])) / sum by (probe) (rate(prober_probe_runs_total{job="taskflow-prober"}[5m]))', '{{probe}}'), target('scalar(sla:objective:ratio{slo="service"})', 'ориентир SLA · 99%')], 'percentunit', description='Клиентский взгляд: list_projects и task_lifecycle проверяют чтение, создание и удаление данных через Service. Текущее качество видно отдельно от накопленного результата 30d.'),
-        panel(21, 'Пробы · длительность p95', (8, 36, 8, 8), [target('histogram_quantile(0.95, sum by (le, probe) (rate(prober_probe_duration_seconds_bucket{job="taskflow-prober"}[$__rate_interval])))', '{{probe}}')], 's', description='Длительность успешного сценария целиком. Это клиентская задержка нескольких HTTP-вызовов, а не серверная задержка одного запроса.'),
-        panel(22, 'Пробы · ошибки по причинам / с', (16, 36, 8, 8), [target('sum by (probe, reason) (rate(prober_probe_failures_total{job="taskflow-prober"}[$__rate_interval]))', '{{probe}} · {{reason}}')], 'ops', description='Различаем timeout, connection, server_error, unexpected_status и invalid_body, чтобы понять, какой компонент проверять.'),
-        row(103, '04 · Метрики продукта / результат пользовательских действий', 44),
-        panel(23, 'Задачи · создано в минуту', (0, 45, 8, 8), [target('sum by (status) (rate(taskflow_tasks_created_total{job="taskflow"}[$__rate_interval])) * 60', '{{status}}')], 'short', description='Бизнес-события после успешной записи в БД. Помогают отличить HTTP-трафик от фактически выполненных действий; на стенде часть действий создаёт пробер.'),
-        panel(24, 'Задачи · переходов статуса в минуту', (8, 45, 8, 8), [target('sum by (from, to) (rate(taskflow_task_status_transitions_total{job="taskflow"}[$__rate_interval])) * 60', '{{from}} → {{to}}')], 'short', description='Показывает, какие действия выполняют пользователи и пробер. При отсутствии переходов нулевые значения ожидаемы.'),
-        panel(25, 'Задачи · время до завершения p95', (16, 45, 8, 8), [target('histogram_quantile(0.95, sum by (le) (rate(taskflow_task_lead_time_seconds_bucket{job="taskflow"}[$__rate_interval])))', 'p95')], 's', description='Гистограмма жизненного цикла задачи. Широкие корзины рассчитаны на настоящие задачи; у коротких синтетических задач оценка ограничена шириной первой корзины, поэтому для HTTP latency используется другая гистограмма.'),
+        panel(7, 'Запросов в секунду: успешные и с ошибками', (0, 5, 8, 8),
+              [target(by_status('2..'), 'успешные (2xx)'),
+               target(by_status('4..'), 'ошибка в запросе клиента (4xx)'),
+               target(by_status('5..'), 'ошибка сервера (5xx)')], 'reqps',
+              description='Тот же поток запросов, разделённый по результату. 4xx — клиент попросил '
+                          'то, чего нет (например, 404); на стенде их нарочно делает пробер.',
+              overrides=[paint('A', 'green'), paint('B', 'orange'), paint('C', 'red')]),
+        panel(8, 'Доля ошибок, %', (8, 5, 8, 8),
+              [target(f'{ERRORS} / {TOTAL}', 'ошибки сервера (5xx)'),
+               target(f'{by_status("4..")} / {TOTAL}', 'ошибки клиента (4xx)')], 'percentunit',
+              description='Доля, а не штуки: при росте трафика число ошибок растёт само, а доля — нет. '
+                          'Около 12 % 4xx — это пробер: он проверяет, что удалённая задача отвечает 404.',
+              overrides=[paint('A', 'red'), paint('B', 'orange')]),
+        panel(9, 'Время ответа', (16, 5, 8, 8),
+              [target(quantile(.5), 'обычный запрос (p50)'),
+               target(quantile(.95), '95 из 100 быстрее (p95)')], 's',
+              description='Сколько ждёт пользователь. p50 — половина запросов быстрее этого времени, '
+                          'p95 — 95 из 100. Цель из ДЗ 5 — 250 мс; линию цели на график не ставим: '
+                          'реальные 5–10 мс рядом с ней сплющились бы у самого дна.',
+              overrides=[paint('A', 'green'), paint('B', 'orange')]),
+        row(101, '02 · Процесс Python — USE: насколько заняты процессор, память и файлы', 13),
+        panel(10, 'Процессор: % одного ядра', (0, 14, 8, 8),
+              [target(f'rate(process_cpu_seconds_total{{{POD}}}[$__rate_interval])', '{{pod}}')],
+              'percentunit', decimals=1,
+              description='USE · Utilization. Сколько процессора занимает каждая реплика: 100 % — одно ядро '
+                          'целиком. Лимита по процессору у контейнера нет, поэтому меряем от ядра.'),
+        panel(11, 'Память: занято из 256 МБ', (8, 14, 8, 8),
+              [target(f'process_resident_memory_bytes{{{POD}}}', '{{pod}}'),
+               target('vector(256 * 1024 * 1024)', 'лимит 256 МБ: выше — Kubernetes убьёт под')], 'bytes',
+              description='USE · Utilization. Сколько оперативной памяти реально занимает процесс (RSS). '
+                          'Лимит 256 МБ задан в манифесте k8s/app/20-app.yaml.',
+              overrides=[dashed('B')]),
+        panel(12, 'Открытые файлы и соединения', (16, 14, 8, 8),
+              [target(f'process_open_fds{{{POD}}}', '{{pod}}')], 'short', decimals=0,
+              description='USE · Saturation. Каждый открытый файл и каждое сетевое соединение занимают '
+                          'один дескриптор. Лимит процесса — около миллиона (process_max_fds); если '
+                          'дескрипторы кончатся, приложение перестанет принимать соединения.'),
+        panel(13, 'Сборка мусора Python: раз в минуту', (0, 22, 12, 8),
+              [target(f'sum by (pod) (rate(python_gc_collections_total{{{POD}}}[$__rate_interval])) * 60', '{{pod}}')],
+              'short', decimals=1,
+              description='Python сам время от времени убирает из памяти ненужные объекты. Частые '
+                          'сборки объясняют всплески процессора и рост памяти.'),
+        panel(14, 'Сколько процесс работает без перезапуска', (12, 22, 12, 8),
+              [target(f'time() - process_start_time_seconds{{{POD}}}', '{{pod}}')], 's',
+              description='Если линия упала к нулю — процесс перезапускался: падение, нехватка памяти '
+                          'или выкатка новой версии.'),
+        row(102, '03 · SLA — доступность глазами пользователя (пробер)', 30),
+        panel(15, 'SLA пробера за 30 дней', (0, 31, 6, 5),
+              [target('1 - slo:error_ratio:30d{slo="probes"}', instant=True)], 'percentunit', 'stat',
+              'Главная панель по условию. Доля успешных проверок пробера за 30 дней: '
+              '1 − неудачные / все. Красная, если ниже цели 99 %. Считает vmalert по правилам ДЗ 5.',
+              [('red', None), ('green', .99)], 3),
+        panel(16, 'Цель SLA', (6, 31, 6, 5),
+              [target('scalar(sla:objective:ratio{slo="service"})', instant=True)], 'percentunit', 'stat',
+              'Обещанная доступность — 99 %. Число берётся из правил ДЗ 5, а не вписано в дашборд.',
+              None, 2),
+        panel(17, 'SLA сервиса по минутам (ДЗ 5)', (12, 31, 6, 5),
+              [target('1 - slo:error_ratio:30d{slo="service"}', instant=True)], 'percentunit', 'stat',
+              'Другой способ из ДЗ 5: 1 − плохие минуты / 43 200 минут месяца. Минута плохая, если '
+              'сломан хотя бы один SLI: пробер, ошибки 5xx, задержка или база. Минута, в которую о базе '
+              'нет данных совсем, тоже плохая: так правило ловит удалённый под базы.',
+              [('red', None), ('green', .99)], 3),
+        panel(18, 'За сколько дней есть данные', (18, 31, 6, 5),
+              [target('count_over_time(slo:events_total:increase1m{slo="probes"}[30d]) / 1440', instant=True)],
+              'suffix: дн.', 'stat',
+              'SLA называется «за 30 дней», но данные есть не за все 30. Здесь видно, за сколько дней '
+              'они реально собраны: число минут с данными / 1440.',
+              None, 2),
+        panel(19, 'Проверки пробера: доля успешных за 5 минут', (0, 36, 8, 8),
+              [target(probe_success(p), name) for p, name in PROBES]
+              + [target('scalar(sla:objective:ratio{slo="service"})', 'цель 99 %')], 'percentunit',
+              description='Пробер раз в 5 секунд ведёт себя как пользователь и проходит два сценария. '
+                          'Линия — доля удачных за последние 5 минут. Красный пунктир — цель 99 %.',
+              overrides=[dashed('C')], axis_min=None),
+        panel(20, 'Сколько длится проверка (95 из 100 быстрее)', (8, 36, 8, 8),
+              [target(f'histogram_quantile(0.95, sum by (le) (rate(prober_probe_duration_seconds_bucket{{{PROBER},probe="{p}"}}[$__rate_interval])))', name)
+               for p, name in PROBES], 's',
+              description='Время всего сценария целиком. Путь задачи — это семь запросов подряд, '
+                          'поэтому он дольше одного запроса списка.'),
+        panel(21, 'Почему проверки падают: сбоев в минуту', (16, 36, 8, 8),
+              [target(f'sum(rate(prober_probe_failures_total{{{PROBER},reason="{r}"}}[$__rate_interval])) * 60', name)
+               for r, name in REASONS], 'short', decimals=1,
+              description='Если проверка упала — по какой причине. Помогает понять, что чинить: '
+                          'сеть, само приложение или базу. В норме все линии на нуле.'),
+        row(103, '04 · Что делают пользователи — бизнес-метрики', 44),
+        panel(22, 'Создано задач в минуту', (0, 45, 8, 8),
+              [target('sum(rate(taskflow_tasks_created_total{job="taskflow"}[$__rate_interval])) * 60', 'создано задач')],
+              'short', decimals=1,
+              description='Считается только после успешной записи в базу. На стенде задачи создаёт '
+                          'пробер: одна каждые 5 секунд — 12 в минуту.'),
+        panel(23, 'Завершено задач в минуту', (8, 45, 8, 8),
+              [target('sum(rate(taskflow_task_status_transitions_total{job="taskflow",to="done"}[$__rate_interval])) * 60',
+                      'переведено в «готово»')], 'short', decimals=1,
+              description='Сколько задач перевели в статус «готово». Если создают, а не завершают, '
+                          'что-то мешает пользователям довести дело до конца.'),
+        panel(24, 'Проекты в минуту', (16, 45, 8, 8),
+              [target('sum(rate(taskflow_projects_created_total{job="taskflow"}[$__rate_interval])) * 60', 'создано'),
+               target('sum(rate(taskflow_projects_deleted_total{job="taskflow"}[$__rate_interval])) * 60', 'удалено')],
+              'short', decimals=1,
+              description='Пробер в каждом сценарии создаёт проект и в конце удаляет его, поэтому '
+                          'линии совпадают.'),
     ]
     return {
         'id': None, 'uid': 'taskflow-overview', 'title': 'TaskFlow · приложение, Python и SLA',
-        'description': 'Домашняя работа Grafana: RED / Golden Signals, ресурсы Python, SLA пробера и бизнес-метрики. Источник — VictoriaMetrics; PostgreSQL открыт по ссылке справа.',
+        'description': 'ДЗ 7. Сверху вниз: работает ли приложение (RED), чем занят процесс Python (USE), '
+                       'SLA по проберу и бизнес-метрики. Все данные — из VictoriaMetrics. '
+                       'Наведи на значок (i) у панели — там объяснение.',
         'tags': ['taskflow', 'grafana-homework', 'RED', 'Python', 'SLA'],
         'schemaVersion': 39, 'version': 1, 'editable': True, 'timezone': 'Europe/Moscow',
         'time': {'from': 'now-1h', 'to': 'now'}, 'refresh': '15s', 'fiscalYearStartMonth': 0,
         'annotations': {'list': []}, 'panels': panels,
-        'templating': {'list': [{'name': 'pod', 'label': 'Python · Pod', 'type': 'query',
+        'templating': {'list': [{'name': 'pod', 'label': 'Реплика', 'type': 'query',
                                 'datasource': DS, 'query': 'label_values(up{job="taskflow"}, pod)',
                                 'refresh': 1, 'includeAll': True, 'allValue': '.*', 'multi': True,
                                 'current': {'text': 'All', 'value': '$__all'}, 'options': [], 'sort': 1}]},

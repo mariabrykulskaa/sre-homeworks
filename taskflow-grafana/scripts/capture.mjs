@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const origin = process.env.GRAFANA_URL || 'http://127.0.0.1:3000';
+// Окно графиков на скриншотах: после запуска стенда данных меньше часа — берём столько, сколько есть.
+const from = process.env.CAPTURE_FROM || 'now-30m';
 const screenshots = path.join(root, 'screenshots');
 const videos = path.join(root, 'screencast');
 await mkdir(screenshots, { recursive: true });
@@ -74,22 +76,22 @@ try {
     if (response.url().includes('/api/ds/query') && response.status() >= 400) errors.push({ status: response.status(), url: response.url() });
   });
   await load('/connections/datasources/edit/victoriametrics');
-  await save('06-victoriametrics-datasource.png', '01 / Источник данных: VictoriaMetrics через встроенный Prometheus datasource.');
+  await save('06-victoriametrics-datasource.png', '01 / Источник данных: VictoriaMetrics, подключена как Prometheus — язык запросов тот же.');
 
-  await load('/d/taskflow-overview?from=now-1h&to=now');
+  await load(`/d/taskflow-overview?from=${from}&to=now`);
   await page.waitForSelector('.react-grid-item');
-  await save('01-application-red.png', '02 / TaskFlow: доступность реплик и БД, RPS, ошибки и задержка API — подход RED.');
+  await save('01-application-red.png', '02 / Работает ли приложение (RED): запросы в секунду, доля ошибок, время ответа, база и пробер.');
 
-  await section('02 · Рантайм Python / ресурсы процесса');
-  await save('02-python-runtime.png', '03 / Python: CPU, RSS, файловые дескрипторы, сборщик мусора и время работы процессов.');
+  await section('02 · Процесс Python — USE: насколько заняты процессор, память и файлы');
+  await save('02-python-runtime.png', '03 / Процесс Python (USE): процессор, память и лимит, открытые файлы, сборка мусора, перезапуски.');
 
-  await section('03 · SLA и внешний взгляд пробера');
-  await save('03-prober-sla.png', '04 / Отдельная панель SLA пробера за 30d; рядом цель 99%, SLA сервиса и покрытие окна.');
+  await section('03 · SLA — доступность глазами пользователя (пробер)');
+  await save('03-prober-sla.png', '04 / SLA пробера отдельной панелью; рядом цель 99 %, SLA по минутам и за сколько дней есть данные.');
 
-  await section('04 · Метрики продукта / результат пользовательских действий');
-  await save('07-business-metrics.png', '05 / Метрики продукта: создание задач, переходы статусов и время до завершения.', 4500);
+  await section('04 · Что делают пользователи — бизнес-метрики');
+  await save('07-business-metrics.png', '05 / Бизнес-метрики: сколько задач создают и завершают, сколько проектов создают и удаляют.', 4500);
 
-  await load('/d/taskflow-postgresql?from=now-1h&to=now');
+  await load(`/d/taskflow-postgresql?from=${from}&to=now`);
   await save('04-postgresql-overview.png', '06 / Импорт PostgreSQL Database, Grafana.com 9628/r8: доступность БД, экспортер и настройки.');
 
   await section('03 · Работа базы данных / postgres-exporter');

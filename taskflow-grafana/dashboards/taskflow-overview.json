@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Домашняя работа Grafana: RED / Golden Signals, ресурсы Python, SLA пробера и бизнес-метрики. Источник — VictoriaMetrics; PostgreSQL открыт по ссылке справа.",
+  "description": "ДЗ 7. Сверху вниз: работает ли приложение (RED), чем занят процесс Python (USE), SLA по проберу и бизнес-метрики. Все данные — из VictoriaMetrics. Наведи на значок (i) у панели — там объяснение.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "id": null,
@@ -31,7 +31,7 @@
       },
       "id": 100,
       "panels": [],
-      "title": "01 · Состояние приложения / RED и Golden Signals",
+      "title": "01 · Работает ли приложение — RED: сколько запросов, сколько ошибок, как быстро",
       "type": "row"
     },
     {
@@ -39,7 +39,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Количество реплик, с которых vmagent успешно забирает метрики. Ожидается 2. Это доступность metrics endpoint, а доступность API проверяет пробер.",
+      "description": "Сколько реплик приложения vmagent смог опросить в последний раз. Должно быть 2. Метрику up создаёт сам vmagent: 1 — забрал метрики, 0 — не смог.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -104,7 +104,7 @@
           "refId": "A"
         }
       ],
-      "title": "Реплики · UP",
+      "title": "Живых реплик",
       "type": "stat"
     },
     {
@@ -112,7 +112,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "RED: Rate. Только пользовательские маршруты API; health, readiness и статика исключены.",
+      "description": "RED · Rate. Сколько запросов к API приходит в секунду, обе реплики вместе. Проверки здоровья от Kubernetes (/api/health, /api/ready) и статика не считаются.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -160,7 +160,7 @@
           "refId": "A"
         }
       ],
-      "title": "API · RPS",
+      "title": "Запросов в секунду",
       "type": "stat"
     },
     {
@@ -168,7 +168,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "RED: Errors. Ошибки сервера / все ответы API. Ноль при отсутствии ряда 5xx; при отсутствии трафика процент не определён.",
+      "description": "RED · Errors. Какая доля ответов — ошибка сервера (коды 500–599). Жёлтая от 1 %, красная от 5 %. Ошибки клиента (4xx) сюда не входят.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -233,7 +233,7 @@
           "refId": "A"
         }
       ],
-      "title": "API · 5xx",
+      "title": "Ошибок сервера",
       "type": "stat"
     },
     {
@@ -241,14 +241,14 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "RED: Duration. Перцентиль общей гистограммы реплик. Ориентир 250 мс соответствует SLI из ДЗ №5.",
+      "description": "RED · Duration. 95 запросов из 100 отвечают быстрее этого времени (95-й перцентиль, p95). Жёлтая от 250 мс — это цель из ДЗ 5, красная от 1 с.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "fixedColor": "blue",
             "mode": "thresholds"
           },
-          "decimals": 3,
+          "decimals": 1,
           "noValue": "Нет данных",
           "thresholds": {
             "mode": "absolute",
@@ -306,7 +306,7 @@
           "refId": "A"
         }
       ],
-      "title": "API · p95",
+      "title": "Время ответа",
       "type": "stat"
     },
     {
@@ -314,7 +314,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Экспортер успешно подключился к PostgreSQL и выполнил запрос статистики: 1 = доступна, 0 = ошибка.",
+      "description": "Жива ли PostgreSQL — главная зависимость: все данные приложения лежат в ней. Метрика pg_up от экспортера: 1 — подключился к базе и выполнил запрос.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -322,6 +322,23 @@
             "mode": "thresholds"
           },
           "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "не работает"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "работает"
+                }
+              },
+              "type": "value"
+            }
+          ],
           "noValue": "Нет данных",
           "thresholds": {
             "mode": "absolute",
@@ -375,7 +392,7 @@
           "refId": "A"
         }
       ],
-      "title": "PostgreSQL · UP",
+      "title": "База данных",
       "type": "stat"
     },
     {
@@ -383,7 +400,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Контроль самого измерителя: недоступный пробер не должен выглядеть как 100% успешных проверок.",
+      "description": "Удаётся ли забирать метрики пробера. Если пробер не работает, SLA ниже перестаёт считаться — это проверка самого измерителя.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -391,6 +408,23 @@
             "mode": "thresholds"
           },
           "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "не работает"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "работает"
+                }
+              },
+              "type": "value"
+            }
+          ],
           "noValue": "Нет данных",
           "thresholds": {
             "mode": "absolute",
@@ -444,7 +478,7 @@
           "refId": "A"
         }
       ],
-      "title": "Пробер · UP",
+      "title": "Пробер",
       "type": "stat"
     },
     {
@@ -452,7 +486,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Объём трафика и распределение 2xx / 4xx / 5xx. 4xx видны отдельно и не считаются отказом сервера.",
+      "description": "Тот же поток запросов, разделённый по результату. 4xx — клиент попросил то, чего нет (например, 404); на стенде их нарочно делает пробер.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -465,15 +499,62 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "min": 0,
           "noValue": "Нет данных",
           "unit": "reqps"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -503,14 +584,38 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (status_code) (rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\",status_code=~\"2..\"}[$__rate_interval])) or on() (0 * sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))))",
           "instant": false,
-          "legendFormat": "{{status_code}}",
+          "legendFormat": "успешные (2xx)",
           "range": true,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "(sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\",status_code=~\"4..\"}[$__rate_interval])) or on() (0 * sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))))",
+          "instant": false,
+          "legendFormat": "ошибка в запросе клиента (4xx)",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "(sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\",status_code=~\"5..\"}[$__rate_interval])) or on() (0 * sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))))",
+          "instant": false,
+          "legendFormat": "ошибка сервера (5xx)",
+          "range": true,
+          "refId": "C"
         }
       ],
-      "title": "Rate · RPS по HTTP-статусам",
+      "title": "Запросов в секунду: успешные и с ошибками",
       "type": "timeseries"
     },
     {
@@ -518,7 +623,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Golden Signal: ошибки. Показываем долю, чтобы рост трафика не выглядел ростом вероятности отказа.",
+      "description": "Доля, а не штуки: при росте трафика число ошибок растёт само, а доля — нет. Около 12 % 4xx — это пробер: он проверяет, что удалённая задача отвечает 404.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -531,15 +636,47 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "min": 0,
           "noValue": "Нет данных",
           "unit": "percentunit"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -571,7 +708,7 @@
           "editorMode": "code",
           "expr": "(sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\",status_code=~\"5..\"}[$__rate_interval])) or on() (0 * sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval])))) / sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))",
           "instant": false,
-          "legendFormat": "5xx · сервер",
+          "legendFormat": "ошибки сервера (5xx)",
           "range": true,
           "refId": "A"
         },
@@ -581,14 +718,14 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\",status_code=~\"4..\"}[$__rate_interval])) / sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\",status_code=~\"4..\"}[$__rate_interval])) or on() (0 * sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval])))) / sum(rate(http_request_duration_seconds_count{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval]))",
           "instant": false,
-          "legendFormat": "4xx · клиент",
+          "legendFormat": "ошибки клиента (4xx)",
           "range": true,
           "refId": "B"
         }
       ],
-      "title": "Errors · доля 5xx и 4xx",
+      "title": "Доля ошибок, %",
       "type": "timeseries"
     },
     {
@@ -596,7 +733,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Golden Signal: задержка. rate() до sum() сохраняет корректность при перезапусках; перцентили считаются из общих bucket, а не усредняются по репликам.",
+      "description": "Сколько ждёт пользователь. p50 — половина запросов быстрее этого времени, p95 — 95 из 100. Цель из ДЗ 5 — 250 мс; линию цели на график не ставим: реальные 5–10 мс рядом с ней сплющились бы у самого дна.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -609,28 +746,47 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
-              "mode": "dashed"
+              "mode": "off"
             }
           },
+          "min": 0,
           "noValue": "Нет данных",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
               {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.25
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
               }
             ]
           },
-          "unit": "s"
-        },
-        "overrides": []
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -662,7 +818,7 @@
           "editorMode": "code",
           "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval])))",
           "instant": false,
-          "legendFormat": "p50",
+          "legendFormat": "обычный запрос (p50)",
           "range": true,
           "refId": "A"
         },
@@ -674,24 +830,12 @@
           "editorMode": "code",
           "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval])))",
           "instant": false,
-          "legendFormat": "p95",
+          "legendFormat": "95 из 100 быстрее (p95)",
           "range": true,
           "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"taskflow\",route=~\"/api/(projects|tasks).*|unmatched\"}[$__rate_interval])))",
-          "instant": false,
-          "legendFormat": "p99",
-          "range": true,
-          "refId": "C"
         }
       ],
-      "title": "Duration · p50 / p95 / p99",
+      "title": "Время ответа",
       "type": "timeseries"
     },
     {
@@ -704,7 +848,7 @@
       },
       "id": 101,
       "panels": [],
-      "title": "02 · Рантайм Python / ресурсы процесса",
+      "title": "02 · Процесс Python — USE: насколько заняты процессор, память и файлы",
       "type": "row"
     },
     {
@@ -712,7 +856,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "USE: utilization. Скорость роста CPU time — число занятых ядер. У контейнера нет CPU limit: это не процент от квоты и не измерение throttling.",
+      "description": "USE · Utilization. Сколько процессора занимает каждая реплика: 100 % — одно ядро целиком. Лимита по процессору у контейнера нет, поэтому меряем от ядра.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -725,13 +869,15 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 1,
+          "min": 0,
           "noValue": "Нет данных",
-          "unit": "short"
+          "unit": "percentunit"
         },
         "overrides": []
       },
@@ -770,7 +916,7 @@
           "refId": "A"
         }
       ],
-      "title": "CPU процесса · ядра",
+      "title": "Процессор: % одного ядра",
       "type": "timeseries"
     },
     {
@@ -778,7 +924,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Резидентная память процесса. Лимит 256 MiB взят из k8s/app/20-app.yaml. RSS не равен полной памяти cgroup; лимит задан в запросе, поскольку kube-state-metrics в стенде нет.",
+      "description": "USE · Utilization. Сколько оперативной памяти реально занимает процесс (RSS). Лимит 256 МБ задан в манифесте k8s/app/20-app.yaml.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -791,15 +937,46 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "min": 0,
           "noValue": "Нет данных",
           "unit": "bytes"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -831,7 +1008,7 @@
           "editorMode": "code",
           "expr": "process_resident_memory_bytes{job=\"taskflow\",pod=~\"$pod\"}",
           "instant": false,
-          "legendFormat": "{{pod}} · RSS",
+          "legendFormat": "{{pod}}",
           "range": true,
           "refId": "A"
         },
@@ -843,12 +1020,12 @@
           "editorMode": "code",
           "expr": "vector(256 * 1024 * 1024)",
           "instant": false,
-          "legendFormat": "лимит контейнера · 256 MiB",
+          "legendFormat": "лимит 256 МБ: выше — Kubernetes убьёт под",
           "range": true,
           "refId": "B"
         }
       ],
-      "title": "Память Python · RSS и лимит",
+      "title": "Память: занято из 256 МБ",
       "type": "timeseries"
     },
     {
@@ -856,7 +1033,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "USE: доля занятого ресурса относительно process_max_fds. При приближении к лимиту процесс не сможет открывать соединения и файлы.",
+      "description": "USE · Saturation. Каждый открытый файл и каждое сетевое соединение занимают один дескриптор. Лимит процесса — около миллиона (process_max_fds); если дескрипторы кончатся, приложение перестанет принимать соединения.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -869,13 +1046,15 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 0,
+          "min": 0,
           "noValue": "Нет данных",
-          "unit": "percentunit"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -907,14 +1086,14 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "process_open_fds{job=\"taskflow\",pod=~\"$pod\"} / process_max_fds{job=\"taskflow\",pod=~\"$pod\"}",
+          "expr": "process_open_fds{job=\"taskflow\",pod=~\"$pod\"}",
           "instant": false,
           "legendFormat": "{{pod}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "Файловые дескрипторы · использование",
+      "title": "Открытые файлы и соединения",
       "type": "timeseries"
     },
     {
@@ -922,7 +1101,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Готовый GCCollector prometheus_client: частота сборок по поколениям. Помогает объяснить изменения памяти и CPU; сама частота не считается ошибкой.",
+      "description": "Python сам время от времени убирает из памяти ненужные объекты. Частые сборки объясняют всплески процессора и рост памяти.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -935,19 +1114,21 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 1,
+          "min": 0,
           "noValue": "Нет данных",
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 12,
         "x": 0,
         "y": 22
       },
@@ -973,14 +1154,14 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (generation) (rate(python_gc_collections_total{job=\"taskflow\",pod=~\"$pod\"}[$__rate_interval]))",
+          "expr": "sum by (pod) (rate(python_gc_collections_total{job=\"taskflow\",pod=~\"$pod\"}[$__rate_interval])) * 60",
           "instant": false,
-          "legendFormat": "поколение {{generation}}",
+          "legendFormat": "{{pod}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "GC Python · сборок в секунду",
+      "title": "Сборка мусора Python: раз в минуту",
       "type": "timeseries"
     },
     {
@@ -988,7 +1169,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Сколько объектов освобождает GC. Сопоставляем с RSS: рост RSS без освобождения объектов требует проверки утечки.",
+      "description": "Если линия упала к нулю — процесс перезапускался: падение, нехватка памяти или выкатка новой версии.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1001,77 +1182,12 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
-          "noValue": "Нет данных",
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 22
-      },
-      "id": 14,
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "editorMode": "code",
-          "expr": "sum by (generation) (rate(python_gc_objects_collected_total{job=\"taskflow\",pod=~\"$pod\"}[$__rate_interval]))",
-          "instant": false,
-          "legendFormat": "поколение {{generation}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "GC Python · освобождённых объектов / с",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "description": "Сброс времени работы помогает увидеть перезапуск процесса при разборе падения, OOM или выкатки.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
+          "min": 0,
           "noValue": "Нет данных",
           "unit": "s"
         },
@@ -1079,11 +1195,11 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 16,
+        "w": 12,
+        "x": 12,
         "y": 22
       },
-      "id": 15,
+      "id": 14,
       "options": {
         "legend": {
           "calcs": [
@@ -1112,7 +1228,7 @@
           "refId": "A"
         }
       ],
-      "title": "Процесс Python · время работы",
+      "title": "Сколько процесс работает без перезапуска",
       "type": "timeseries"
     },
     {
@@ -1125,7 +1241,7 @@
       },
       "id": 102,
       "panels": [],
-      "title": "03 · SLA и внешний взгляд пробера",
+      "title": "03 · SLA — доступность глазами пользователя (пробер)",
       "type": "row"
     },
     {
@@ -1133,7 +1249,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Отдельная панель доступности по проберу: 1 − сумма неуспешных запусков / сумма всех запусков за 30d. Используются recording rules ДЗ №5, а не среднее процентов. Сравнение с внешней целью 99%; внутренний SLO probes — 99,5%. История короче 30d: показан результат по накопленным данным.",
+      "description": "Главная панель по условию. Доля успешных проверок пробера за 30 дней: 1 − неудачные / все. Красная, если ниже цели 99 %. Считает vmalert по правилам ДЗ 5.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1165,7 +1281,7 @@
         "x": 0,
         "y": 31
       },
-      "id": 16,
+      "id": 15,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -1194,7 +1310,7 @@
           "refId": "A"
         }
       ],
-      "title": "SLA пробера · 30 дней",
+      "title": "SLA пробера за 30 дней",
       "type": "stat"
     },
     {
@@ -1202,7 +1318,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "99% берётся из правил ДЗ №5, а не дублируется в запросе как константа. Официальный SLA сервиса считается по хорошим минутам; успешность пробера — дополнительный независимый индикатор.",
+      "description": "Обещанная доступность — 99 %. Число берётся из правил ДЗ 5, а не вписано в дашборд.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1221,7 +1337,7 @@
         "x": 6,
         "y": 31
       },
-      "id": 17,
+      "id": 16,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -1258,7 +1374,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Исходный TBSLA из ДЗ №5: 1 − плохие минуты / 43200. Минута плохая при нарушении хотя бы одного SLI. Этот показатель имеет другой знаменатель, чем успешность проб; оба показаны явно.",
+      "description": "Другой способ из ДЗ 5: 1 − плохие минуты / 43 200 минут месяца. Минута плохая, если сломан хотя бы один SLI: пробер, ошибки 5xx, задержка или база. Минута, в которую о базе нет данных совсем, тоже плохая: так правило ловит удалённый под базы.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1290,7 +1406,7 @@
         "x": 12,
         "y": 31
       },
-      "id": 18,
+      "id": 17,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -1319,7 +1435,7 @@
           "refId": "A"
         }
       ],
-      "title": "SLA сервиса · 30 дней",
+      "title": "SLA сервиса по минутам (ДЗ 5)",
       "type": "stat"
     },
     {
@@ -1327,7 +1443,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Число записанных минут за окно / 1440. 30d — целевое окно; эта карточка показывает фактическое покрытие. Пропуски наблюдений не выдаются за полноценный месячный результат.",
+      "description": "SLA называется «за 30 дней», но данные есть не за все 30. Здесь видно, за сколько дней они реально собраны: число минут с данными / 1440.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1336,7 +1452,7 @@
           },
           "decimals": 2,
           "noValue": "Нет данных",
-          "unit": "short"
+          "unit": "suffix: дн."
         },
         "overrides": []
       },
@@ -1346,7 +1462,7 @@
         "x": 18,
         "y": 31
       },
-      "id": 19,
+      "id": 18,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -1375,7 +1491,7 @@
           "refId": "A"
         }
       ],
-      "title": "Покрытие окна · дни",
+      "title": "За сколько дней есть данные",
       "type": "stat"
     },
     {
@@ -1383,7 +1499,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Клиентский взгляд: list_projects и task_lifecycle проверяют чтение, создание и удаление данных через Service. Текущее качество видно отдельно от накопленного результата 30d.",
+      "description": "Пробер раз в 5 секунд ведёт себя как пользователь и проходит два сценария. Линия — доля удачных за последние 5 минут. Красный пунктир — цель 99 %.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1396,7 +1512,7 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
@@ -1404,12 +1520,133 @@
           "noValue": "Нет данных",
           "unit": "percentunit"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
+        "y": 36
+      },
+      "id": 19,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(prober_probe_runs_total{job=\"taskflow-prober\",probe=\"list_projects\",result=\"success\"}[5m])) / sum(rate(prober_probe_runs_total{job=\"taskflow-prober\",probe=\"list_projects\"}[5m]))",
+          "instant": false,
+          "legendFormat": "открыть список проектов",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(prober_probe_runs_total{job=\"taskflow-prober\",probe=\"task_lifecycle\",result=\"success\"}[5m])) / sum(rate(prober_probe_runs_total{job=\"taskflow-prober\",probe=\"task_lifecycle\"}[5m]))",
+          "instant": false,
+          "legendFormat": "путь задачи: создать → в работу → готово → удалить",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "scalar(sla:objective:ratio{slo=\"service\"})",
+          "instant": false,
+          "legendFormat": "цель 99 %",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "Проверки пробера: доля успешных за 5 минут",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "description": "Время всего сценария целиком. Путь задачи — это семь запросов подряд, поэтому он дольше одного запроса списка.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": 60000,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "min": 0,
+          "noValue": "Нет данных",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
         "y": 36
       },
       "id": 20,
@@ -1434,9 +1671,9 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (probe) (rate(prober_probe_runs_total{job=\"taskflow-prober\",result=\"success\"}[5m])) / sum by (probe) (rate(prober_probe_runs_total{job=\"taskflow-prober\"}[5m]))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(prober_probe_duration_seconds_bucket{job=\"taskflow-prober\",probe=\"list_projects\"}[$__rate_interval])))",
           "instant": false,
-          "legendFormat": "{{probe}}",
+          "legendFormat": "открыть список проектов",
           "range": true,
           "refId": "A"
         },
@@ -1446,14 +1683,14 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "scalar(sla:objective:ratio{slo=\"service\"})",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(prober_probe_duration_seconds_bucket{job=\"taskflow-prober\",probe=\"task_lifecycle\"}[$__rate_interval])))",
           "instant": false,
-          "legendFormat": "ориентир SLA · 99%",
+          "legendFormat": "путь задачи: создать → в работу → готово → удалить",
           "range": true,
           "refId": "B"
         }
       ],
-      "title": "Пробы · успешность за 5 минут",
+      "title": "Сколько длится проверка (95 из 100 быстрее)",
       "type": "timeseries"
     },
     {
@@ -1461,7 +1698,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Длительность успешного сценария целиком. Это клиентская задержка нескольких HTTP-вызовов, а не серверная задержка одного запроса.",
+      "description": "Если проверка упала — по какой причине. Помогает понять, что чинить: сеть, само приложение или базу. В норме все линии на нуле.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1474,20 +1711,22 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 1,
+          "min": 0,
           "noValue": "Нет данных",
-          "unit": "s"
+          "unit": "short"
         },
         "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 8,
+        "x": 16,
         "y": 36
       },
       "id": 21,
@@ -1512,22 +1751,83 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, probe) (rate(prober_probe_duration_seconds_bucket{job=\"taskflow-prober\"}[$__rate_interval])))",
+          "expr": "sum(rate(prober_probe_failures_total{job=\"taskflow-prober\",reason=\"timeout\"}[$__rate_interval])) * 60",
           "instant": false,
-          "legendFormat": "{{probe}}",
+          "legendFormat": "нет ответа вовремя",
           "range": true,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(prober_probe_failures_total{job=\"taskflow-prober\",reason=\"connection\"}[$__rate_interval])) * 60",
+          "instant": false,
+          "legendFormat": "не удалось подключиться",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(prober_probe_failures_total{job=\"taskflow-prober\",reason=\"server_error\"}[$__rate_interval])) * 60",
+          "instant": false,
+          "legendFormat": "ошибка сервера (5xx)",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(prober_probe_failures_total{job=\"taskflow-prober\",reason=\"unexpected_status\"}[$__rate_interval])) * 60",
+          "instant": false,
+          "legendFormat": "не тот код ответа",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(prober_probe_failures_total{job=\"taskflow-prober\",reason=\"invalid_body\"}[$__rate_interval])) * 60",
+          "instant": false,
+          "legendFormat": "неправильный ответ",
+          "range": true,
+          "refId": "E"
         }
       ],
-      "title": "Пробы · длительность p95",
+      "title": "Почему проверки падают: сбоев в минуту",
       "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 103,
+      "panels": [],
+      "title": "04 · Что делают пользователи — бизнес-метрики",
+      "type": "row"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Различаем timeout, connection, server_error, unexpected_status и invalid_body, чтобы понять, какой компонент проверять.",
+      "description": "Считается только после успешной записи в базу. На стенде задачи создаёт пробер: одна каждые 5 секунд — 12 в минуту.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1540,21 +1840,23 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 1,
+          "min": 0,
           "noValue": "Нет данных",
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 16,
-        "y": 36
+        "x": 0,
+        "y": 45
       },
       "id": 22,
       "options": {
@@ -1578,35 +1880,22 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (probe, reason) (rate(prober_probe_failures_total{job=\"taskflow-prober\"}[$__rate_interval]))",
+          "expr": "sum(rate(taskflow_tasks_created_total{job=\"taskflow\"}[$__rate_interval])) * 60",
           "instant": false,
-          "legendFormat": "{{probe}} · {{reason}}",
+          "legendFormat": "создано задач",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "Пробы · ошибки по причинам / с",
+      "title": "Создано задач в минуту",
       "type": "timeseries"
-    },
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 44
-      },
-      "id": 103,
-      "panels": [],
-      "title": "04 · Метрики продукта / результат пользовательских действий",
-      "type": "row"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Бизнес-события после успешной записи в БД. Помогают отличить HTTP-трафик от фактически выполненных действий; на стенде часть действий создаёт пробер.",
+      "description": "Сколько задач перевели в статус «готово». Если создают, а не завершают, что-то мешает пользователям довести дело до конца.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1619,11 +1908,13 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 1,
+          "min": 0,
           "noValue": "Нет данных",
           "unit": "short"
         },
@@ -1632,7 +1923,7 @@
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 0,
+        "x": 8,
         "y": 45
       },
       "id": 23,
@@ -1657,14 +1948,14 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (rate(taskflow_tasks_created_total{job=\"taskflow\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(taskflow_task_status_transitions_total{job=\"taskflow\",to=\"done\"}[$__rate_interval])) * 60",
           "instant": false,
-          "legendFormat": "{{status}}",
+          "legendFormat": "переведено в «готово»",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "Задачи · создано в минуту",
+      "title": "Завершено задач в минуту",
       "type": "timeseries"
     },
     {
@@ -1672,7 +1963,7 @@
         "type": "prometheus",
         "uid": "victoriametrics"
       },
-      "description": "Показывает, какие действия выполняют пользователи и пробер. При отсутствии переходов нулевые значения ожидаемы.",
+      "description": "Пробер в каждом сценарии создаёт проект и в конце удаляет его, поэтому линии совпадают.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1685,11 +1976,13 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": false,
+            "spanNulls": 60000,
             "thresholdsStyle": {
               "mode": "off"
             }
           },
+          "decimals": 1,
+          "min": 0,
           "noValue": "Нет данных",
           "unit": "short"
         },
@@ -1698,7 +1991,7 @@
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 8,
+        "x": 16,
         "y": 45
       },
       "id": 24,
@@ -1723,80 +2016,26 @@
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "sum by (from, to) (rate(taskflow_task_status_transitions_total{job=\"taskflow\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(taskflow_projects_created_total{job=\"taskflow\"}[$__rate_interval])) * 60",
           "instant": false,
-          "legendFormat": "{{from}} → {{to}}",
+          "legendFormat": "создано",
           "range": true,
           "refId": "A"
-        }
-      ],
-      "title": "Задачи · переходов статуса в минуту",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "description": "Гистограмма жизненного цикла задачи. Широкие корзины рассчитаны на настоящие задачи; у коротких синтетических задач оценка ограничена шириной первой корзины, поэтому для HTTP latency используется другая гистограмма.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "noValue": "Нет данных",
-          "unit": "s"
         },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 45
-      },
-      "id": 25,
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(taskflow_task_lead_time_seconds_bucket{job=\"taskflow\"}[$__rate_interval])))",
+          "expr": "sum(rate(taskflow_projects_deleted_total{job=\"taskflow\"}[$__rate_interval])) * 60",
           "instant": false,
-          "legendFormat": "p95",
+          "legendFormat": "удалено",
           "range": true,
-          "refId": "A"
+          "refId": "B"
         }
       ],
-      "title": "Задачи · время до завершения p95",
+      "title": "Проекты в минуту",
       "type": "timeseries"
     }
   ],
@@ -1822,7 +2061,7 @@
           "uid": "victoriametrics"
         },
         "includeAll": true,
-        "label": "Python · Pod",
+        "label": "Реплика",
         "multi": true,
         "name": "pod",
         "options": [],
@@ -1840,5 +2079,5 @@
   "timezone": "Europe/Moscow",
   "title": "TaskFlow · приложение, Python и SLA",
   "uid": "taskflow-overview",
-  "version": 1
+  "version": 3
 }
