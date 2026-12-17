@@ -1,0 +1,28 @@
+# Настройки приложения и пароль базы. Общие для v1 и v2: обе версии работают
+# с одной базой.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskflow-config
+  namespace: taskflow-gateway
+data:
+  PORT: "3000"
+  METRICS_PORT: "9464"
+  APP_ENV: production
+  LOG_LEVEL: info
+  # За шлюзом все запросы приходят с одного IP — пода Envoy, поэтому лимит
+  # «600 запросов в минуту с одного IP» поднят.
+  RATE_LIMIT_PER_MINUTE: "100000"
+  DB_HOST: db
+  DB_PORT: "5432"
+  POSTGRES_DB: taskflow
+  POSTGRES_USER: taskflow
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: taskflow-db-credentials
+  namespace: taskflow-gateway
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: taskflow-dev-password

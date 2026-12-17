@@ -1,0 +1,32 @@
+# Gateway — точка входа в кластер. Его обслуживает Envoy Gateway:
+# GatewayClass eg уже есть в кластере (ставится вместе с Envoy Gateway).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: taskflow
+  namespace: taskflow-gateway
+spec:
+  gatewayClassName: eg
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: taskflow-proxy
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+# Настройки прокси Envoy: в minikube нет балансировщика нагрузки, поэтому
+# Service прокси — ClusterIP, а снаружи к нему ходим через kubectl port-forward.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: taskflow-proxy
+  namespace: taskflow-gateway
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: ClusterIP

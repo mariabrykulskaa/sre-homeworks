@@ -1,0 +1,34 @@
+$ kubectl -n taskflow-gateway get pods -L version
+NAME                           READY   STATUS    RESTARTS   AGE   VERSION
+db-0                           1/1     Running   0          34s   
+taskflow-v1-6b7648c58-tp5vr    1/1     Running   0          28s   v1
+taskflow-v2-6f66d98c59-wk85q   1/1     Running   0          28s   v2
+
+$ kubectl -n taskflow-gateway get deploy,svc
+NAME                          READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/taskflow-v1   1/1     1            1           28s
+deployment.apps/taskflow-v2   1/1     1            1           28s
+
+NAME                  TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/db            ClusterIP   None            <none>        5432/TCP   34s
+service/taskflow-v1   ClusterIP   10.97.133.204   <none>        80/TCP     28s
+service/taskflow-v2   ClusterIP   10.111.242.31   <none>        80/TCP     28s
+
+$ kubectl -n taskflow-gateway get endpointslices
+NAME                ADDRESSTYPE   PORTS   ENDPOINTS      AGE
+db-tqhqk            IPv4          5432    10.244.0.195   34s
+taskflow-v1-fhbmp   IPv4          3000    10.244.0.197   28s
+taskflow-v2-2lqfs   IPv4          3000    10.244.0.196   28s
+
+$ kubectl -n taskflow-gateway get gateway,httproute
+NAME                                         CLASS   ADDRESS          PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/taskflow   eg      10.106.221.236   True         26s
+
+NAME                                           HOSTNAMES   AGE
+httproute.gateway.networking.k8s.io/taskflow               26s
+
+$ kubectl -n taskflow-gateway get httproute taskflow -o jsonpath=...  (веса и статус)
+taskflow-v1 weight=90
+taskflow-v2 weight=10
+Accepted=True (Accepted)
+ResolvedRefs=True (ResolvedRefs)

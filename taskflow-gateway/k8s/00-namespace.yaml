@@ -1,0 +1,5 @@
+# Отдельный namespace для этого задания: стенды прошлых ДЗ не затрагиваются.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: taskflow-gateway

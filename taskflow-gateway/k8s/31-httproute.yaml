@@ -1,0 +1,19 @@
+# HTTPRoute — правило для запросов, пришедших на Gateway taskflow.
+# Все запросы делятся между двумя Service по весам: 90 % на v1, 10 % на v2.
+# Доля = weight / сумма весов, от числа реплик она не зависит.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: taskflow
+  namespace: taskflow-gateway
+spec:
+  parentRefs:
+    - name: taskflow
+  rules:
+    - backendRefs:
+        - name: taskflow-v1
+          port: 80
+          weight: 90
+        - name: taskflow-v2
+          port: 80
+          weight: 10

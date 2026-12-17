@@ -6,6 +6,7 @@ node_modules/
 !**/screenshots/*.log
 !**/screencast/*.log
 !taskflow-deploy/logs/*.log
+!taskflow-gateway/results/*.log
 __pycache__/
 .pytest_cache/
 .venv/
